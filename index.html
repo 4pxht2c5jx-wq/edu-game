@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#fff0f5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>汪汪队数数大冒险</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { text-align: center; background: linear-gradient(135deg, #fff0f5 0%, #ffe4ec 100%); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; overflow-x: hidden; touch-action: manipulation; min-height: 100vh; min-height: 100dvh; }
+        #start-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 240, 245, 0.95); backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.5s ease; }
+        #start-btn { padding: 25px 50px; font-size: 28px; font-weight: bold; color: white; background: linear-gradient(145deg, #ff8c6b, #ff7f50); border: none; border-radius: 25px; cursor: pointer; box-shadow: 0 8px 20px rgba(255, 127, 80, 0.4); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        #game-container { max-width: 100%; margin: 0 auto; padding: 15px; padding-bottom: env(safe-area-inset-bottom); }
+        .header-info { display: flex; justify-content: space-around; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        #level-display { font-size: 22px; color: #ff7f50; font-weight: bold; }
+        #progress-display { font-size: 18px; color: #5352ed; background: white; padding: 6px 16px; border-radius: 20px; }
+        .status-board { display: flex; justify-content: space-between; margin-bottom: 15px; padding: 0 10px; font-size: 16px; }
+        .hp-box { flex: 1; max-width: 45%; }
+        .hp-box.enemy-hp { text-align: left; }
+        .hp-box.player-hp { text-align: right; }
+        .hp-bar-bg { height: 18px; background: #eee; border-radius: 10px; overflow: hidden; margin-top: 5px; }
+        .hp-bar-fill { height: 100%; transition: width 0.3s ease; border-radius: 10px; }
+        .enemy-hp .hp-bar-fill { background: linear-gradient(90deg, #ff6b7a, #ff4757); }
+        .player-hp .hp-bar-fill { background: linear-gradient(90deg, #5ae89e, #2ed573); }
+        #battle-field { display: flex; justify-content: space-between; align-items: center; height: 180px; padding: 0 30px; position: relative; margin-bottom: 15px; }
+        .character-wrapper { width: 100px; height: 100px; position: relative; z-index: 2; }
+        .character-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.2)); }
+        @keyframes attackLeft { 0% { transform: translateX(0); } 50% { transform: translateX(-120px) scale(1.1); } 100% { transform: translateX(0); } }
+        @keyframes attackRight { 0% { transform: translateX(0); } 50% { transform: translateX(120px) scale(1.1); } 100% { transform: translateX(0); } }
+        @keyframes takeDamage { 0%, 100% { filter: brightness(1); } 25%, 75% { filter: brightness(1.5) drop-shadow(0 0 10px rgba(255,0,0,0.8)); } }
+        .attacking-left { animation: attackLeft 0.4s ease-in-out; }
+        .attacking-right { animation: attackRight 0.4s ease-in-out; }
+        .hurt { animation: takeDamage 0.4s ease-in-out; }
+        #question-area { background: white; margin: 0 10px; padding: 20px; border-radius: 20px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); }
+        #question { font-size: 20px; margin-bottom: 15px; color: #3742fa; cursor: pointer; }
+        .fruit-display { font-size: 40px; margin: 15px 0; min-height: 60px; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+        .fruit-item { display: inline-block; cursor: pointer; user-select: none; transition: transform 0.1s; }
+        .fruit-item:hover { transform: scale(1.1); }
+        @keyframes shakeFruit { 0% { transform: translateY(0); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
+        .fruit-item.shaking { animation: shakeFruit 0.3s ease; }
+        .btn { padding: 12px 24px; margin: 8px; font-size: 22px; font-weight: bold; cursor: pointer; border: none; border-radius: 12px; background: linear-gradient(145deg, #8abaff, #70a1ff); color: white; box-shadow: 0 4px 0 #5352ed; transition: all 0.1s; }
+        .btn:hover { background: linear-gradient(145deg, #70a1ff, #5352ed); transform: translateY(2px); box-shadow: 0 2px 0 #3742fa; }
+        .btn:active { transform: translateY(4px); box-shadow: 0 0 0 #3742fa; }
+        .btn:disabled { background: #a4b0be; box-shadow: 0 4px 0 #747d8c; cursor: not-allowed; }
+        #toast-message { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255, 71, 87, 0.95); color: white; padding: 15px 30px; border-radius: 25px; font-size: 20px; font-weight: bold; box-shadow: 0 8px 25px rgba(0,0,0,0.3); pointer-events: none; opacity: 0; transition: opacity 0.3s ease, transform 0.3s ease; z-index: 1000; }
+        #toast-message.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        #toast-message.success { background: rgba(46, 213, 115, 0.95); }
+    </style>
+</head>
+<body>
+
+<div id="start-overlay">
+    <button id="start-btn" onclick="initGame()">🌟 点击开始冒险 🌟</button>
+</div>
+
+<div id="game-container">
+    <div id="toast-message"></div>
+    <div class="header-info">
+        <div id="level-display">第 1 关</div>
+        <div id="progress-display">通关: 0/5</div>
+    </div>
+    <div class="status-board">
+        <div class="hp-box enemy-hp">
+            <strong>大灰狼: <span id="e-hp-text">50/50</span></strong>
+            <div class="hp-bar-bg"><div id="e-hp-bar" class="hp-bar-fill"></div></div>
+        </div>
+        <div class="hp-box player-hp">
+            <strong>汪汪队: <span id="p-hp-text">50/50</span></strong>
+            <div class="hp-bar-bg"><div id="p-hp-bar" class="hp-bar-fill"></div></div>
+        </div>
+    </div>
+    <div id="battle-field">
+        <div id="enemy" class="character-wrapper"><img src="dahuilang1.png" class="character-img" alt="大灰狼"></div>
+        <div id="player" class="character-wrapper"><img src="gou1.png" class="character-img" alt="汪汪队"></div>
+    </div>
+    <div id="question-area">
+        <h3 id="question" onclick="readQuestion()">� 数水果 (点击重读)</h3>
+        <div id="fruit-display" class="fruit-display"></div>
+        <div id="options"></div>
+    </div>
+</div>
+
+<script>
+let audioCtx;
+const synth = window.speechSynthesis;
+let cuteChineseVoice = null;
+let currentUtterance = null;
+
+function loadVoices() {
+    const voices = synth.getVoices();
+    cuteChineseVoice = voices.find(v => v.lang.includes('zh') && (v.name.includes('Xiaoxiao') || v.name.includes('Yaoyao'))) 
+                    || voices.find(v => v.lang.includes('zh') && v.name.includes('Female'))
+                    || voices.find(v => v.lang.includes('zh-CN'))
+                    || voices.find(v => v.lang.includes('zh'));
+}
+if (speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    loadVoices();
+}
+
+function playCutePopSound() {
+    if (!audioCtx) return;
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(2000, audioCtx.currentTime + 0.08);
+    gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.08);
+}
+
+function speakText(text, role = 'dog', onEndCallback = null) {
+    if (synth.speaking) synth.cancel();
+    currentUtterance = new SpeechSynthesisUtterance(text);
+    if (cuteChineseVoice) currentUtterance.voice = cuteChineseVoice;
+    if (role === 'dog') {
+        currentUtterance.pitch = 1.7;
+        currentUtterance.rate = 1.15;
+    } else if (role === 'wolf') {
+        currentUtterance.pitch = 0.6;
+        currentUtterance.rate = 1.0;
+    }
+    if (onEndCallback) {
+        currentUtterance.onend = onEndCallback;
+        currentUtterance.onerror = onEndCallback;
+    }
+    synth.speak(currentUtterance);
+}
+
+let gameState = {
+    level: 1, correctCount: 0, targetCount: 5,
+    playerMaxHP: 50, playerHP: 50,
+    enemyMaxHP: 50, enemyHP: 50, currentAnswer: 0
+};
+const fruits = ["🍎", "🍊", "🍇", "🍓", "🍉", "🍒", "🍑"];
+let toastTimeout;
+
+function initGame() {
+    initAudio();
+    document.getElementById('start-overlay').style.opacity = '0';
+    setTimeout(() => {
+        document.getElementById('start-overlay').style.display = 'none';
+        document.body.style.overflow = 'auto';
+        readQuestion();
+    }, 500);
+}
+
+function readQuestion() {
+    speakText("数一数，这里有几个水果呀？", 'dog');
+}
+
+function showToast(text, type = 'error') {
+    const toast = document.getElementById('toast-message');
+    toast.innerText = text;
+    type === 'success' ? toast.classList.add('success') : toast.classList.remove('success');
+    toast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('show'), 1500);
+}
+
+function updateUI() {
+    document.getElementById('p-hp-text').innerText = `${gameState.playerHP}/${gameState.playerMaxHP}`;
+    document.getElementById('p-hp-bar').style.width = `${(gameState.playerHP / gameState.playerMaxHP) * 100}%`;
+    document.getElementById('e-hp-text').innerText = `${gameState.enemyHP}/${gameState.enemyMaxHP}`;
+    document.getElementById('e-hp-bar').style.width = `${(gameState.enemyHP / gameState.enemyMaxHP) * 100}%`;
+    document.getElementById('level-display').innerText = `第 ${gameState.level} 关`;
+    document.getElementById('progress-display').innerText = `通关: ${gameState.correctCount}/${gameState.targetCount}`;
+}
+
+function shakeFruit(element) {
+    playCutePopSound();
+    element.classList.remove('shaking');
+    void element.offsetWidth;
+    element.classList.add('shaking');
+}
+
+function generateQuestion(autoRead = true) {
+    let maxCount = gameState.level === 1 ? 5 : Math.min(5 + gameState.level, 10);
+    let minCount = gameState.level === 1 ? 1 : 2;
+    let count = Math.floor(Math.random() * (maxCount - minCount + 1)) + minCount;
+    gameState.currentAnswer = count;
+
+    let fruitIcon = fruits[Math.floor(Math.random() * fruits.length)];
+    let fruitHTML = '';
+    for(let i = 0; i < count; i++) {
+        fruitHTML += `<span class="fruit-item" onclick="shakeFruit(this)">${fruitIcon}</span>`;
+    }
+    document.getElementById('fruit-display').innerHTML = fruitHTML;
+
+    let options = new Set([count]);
+    while(options.size < 4) {
+        let fakeCount = count + Math.floor(Math.random() * 7) - 3;
+        if(fakeCount > 0 && fakeCount !== count) { options.add(fakeCount); }
+    }
+    let optionsArray = Array.from(options).sort(() => Math.random() - 0.5);
+    document.getElementById('options').innerHTML = optionsArray.map(opt =>
+        `<button class="btn" onclick="submitAnswer(${opt})">${opt}</button>`
+    ).join('');
+
+    if (autoRead && document.getElementById('start-overlay').style.display === 'none') {
+        readQuestion();
+    }
+}
+
+function setOptionsDisabled(disabled) {
+    const buttons = document.querySelectorAll('#options .btn');
+    buttons.forEach(btn => {
+        btn.disabled = disabled;
+    });
+    document.getElementById('options').style.pointerEvents = disabled ? 'none' : 'auto';
+}
+
+function submitAnswer(selected) {
+    playCutePopSound();
+    const playerEl = document.getElementById('player');
+    const enemyEl = document.getElementById('enemy');
+    setOptionsDisabled(true);
+
+    if(selected === gameState.currentAnswer) {
+        const dogLines = ["哇，小朋友你太聪明啦！", "击个掌！真棒！", "太棒啦！全中！"];
+        const selectedLine = dogLines[Math.floor(Math.random() * dogLines.length)];
+        playerEl.classList.add('attacking-left');
+        setTimeout(() => {
+            enemyEl.classList.add('hurt');
+            gameState.correctCount++;
+            gameState.enemyHP = Math.max(0, gameState.enemyHP - 10);
+            updateUI();
+            setTimeout(() => {
+                playerEl.classList.remove('attacking-left');
+                enemyEl.classList.remove('hurt');
+            }, 400);
+        }, 200);
+
+        speakText(selectedLine, 'dog', () => {
+            setTimeout(() => {
+                checkLevelUp();
+                setOptionsDisabled(false);
+            }, 1500);
+        });
+
+    } else {
+        const wolfLines = ["嘿嘿，小朋友，你数错了哦！", "嗷呜~ 再仔细数数！", "大灰狼要反击啦！"];
+        const selectedLine = wolfLines[Math.floor(Math.random() * wolfLines.length)];
+        enemyEl.classList.add('attacking-right');
+        setTimeout(() => {
+            playerEl.classList.add('hurt');
+            gameState.playerHP = Math.max(0, gameState.playerHP - 15);
+            updateUI();
+            setTimeout(() => {
+                enemyEl.classList.remove('attacking-right');
+                playerEl.classList.remove('hurt');
+            }, 400);
+        }, 200);
+
+        speakText(selectedLine, 'wolf', () => {
+            setTimeout(() => {
+                if(gameState.playerHP <= 0) {
+                    speakText("哎呀，汪汪队没力气了。我们重新挑战一次吧！", 'dog', () => {
+                        setTimeout(resetGame, 1000);
+                    });
+                    showToast("没力气了，重新开始！", "error");
+                } else {
+                    showToast("答错啦！大灰狼咬了你一口！", "error");
+                    setOptionsDisabled(false);
+                }
+            }, 1500);
+        });
+    }
+}
+
+function checkLevelUp() {
+    if (gameState.correctCount >= gameState.targetCount) {
+        speakText(`太厉害啦！第 ${gameState.level} 关完美通过！`, 'dog', () => {
+            setTimeout(() => {
+                gameState.level++;
+                gameState.correctCount = 0;
+                gameState.targetCount = 10;
+                gameState.enemyMaxHP = gameState.targetCount * 10;
+                gameState.enemyHP = gameState.enemyMaxHP;
+                gameState.playerHP = Math.min(gameState.playerMaxHP, gameState.playerHP + 30);
+                updateUI();
+                generateQuestion(true);
+            }, 1000);
+        });
+        showToast(`太棒了！第 ${gameState.level} 关通过！`, "success");
+        return;
+    }
+    generateQuestion(true);
+}
+
+function resetGame() {
+    gameState.level = 1;
+    gameState.correctCount = 0;
+    gameState.targetCount = 5;
+    gameState.playerHP = gameState.playerMaxHP;
+    gameState.enemyMaxHP = 50;
+    gameState.enemyHP = 50;
+    updateUI();
+    generateQuestion(true);
+    setOptionsDisabled(false);
+}
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').then(() => {
+        console.log('PWA Service Worker 注册成功');
+    }).catch(err => {
+        console.log('SW注册失败:', err);
+    });
+}
+
+updateUI();
+generateQuestion(false);
+</script>
+</body>
+</html>
